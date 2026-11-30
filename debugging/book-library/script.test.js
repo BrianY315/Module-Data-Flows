@@ -58,6 +58,7 @@ function createApp() {
     check: { checked: false },
   };
   const alerts = [];
+  const alertRowCounts = [];
   const windowListeners = {};
   const document = {
     createElement,
@@ -73,6 +74,7 @@ function createApp() {
   const context = vm.createContext({
     alert(message) {
       alerts.push(message);
+      alertRowCounts.push(table.rows.length);
     },
     document,
     window,
@@ -81,7 +83,7 @@ function createApp() {
   vm.runInContext(script, context);
   windowListeners.load();
 
-  return { alerts, context, inputs, table };
+  return { alerts, alertRowCounts, context, inputs, table };
 }
 
 function findRow(table, title) {
@@ -199,11 +201,30 @@ test("renders user-provided book details as text", () => {
 });
 
 test("deletes only the selected book", () => {
-  const { table } = createApp();
+  const { alerts, alertRowCounts, table } = createApp();
   const row = findRow(table, "The Old Man and the Sea");
 
   row.cells[4].children[0].click();
 
   expect(table.rows).toHaveLength(2);
   expect(table.rows[1].cells[0].textContent).toBe("Robison Crusoe");
+  expect(alerts).toEqual(["You've deleted title: The Old Man and the Sea"]);
+  expect(alertRowCounts).toEqual([2]);
+});
+
+test("book action buttons do not create duplicate IDs", () => {
+  const { context, inputs, table } = createApp();
+  inputs.author.value = "Author";
+  inputs.pages.value = "1";
+  for (let i = 0; i < 5; i++) {
+    inputs.title.value = `Book ${i}`;
+    context.submit();
+  }
+
+  const ids = table.rows.slice(1).flatMap((row) =>
+    [row.cells[3].children[0], row.cells[4].children[0]]
+      .map((button) => button.id)
+      .filter((id) => id !== undefined && id !== "")
+  );
+  expect(new Set(ids).size).toBe(ids.length);
 });
