@@ -26,7 +26,7 @@ const check = document.getElementById("check");
 
 //check the right input from forms and if its ok -> add the new book (object in array)
 //via Book function and start render function
-function submit() {
+function submitBook() {
   const bookTitle = title.value.trim();
   const bookAuthor = author.value.trim();
   const pageText = pages.value.trim();
@@ -39,6 +39,11 @@ function submit() {
   const pageCount = Number(pageText);
   if (!Number.isSafeInteger(pageCount) || pageCount < 1) {
     alert("Please enter a valid positive whole number of pages!");
+    return false;
+  }
+
+  if (!document.getElementById("book-form").checkValidity()) {
+    alert("Please check your input!");
     return false;
   }
 

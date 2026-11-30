@@ -57,13 +57,16 @@ function createApp() {
     pages: { value: "" },
     check: { checked: false },
   };
+  const form = { checkValidity: () => true };
   const alerts = [];
   const alertRowCounts = [];
   const windowListeners = {};
   const document = {
     createElement,
     getElementById(id) {
-      return id === "display" ? table : inputs[id];
+      if (id === "display") return table;
+      if (id === "book-form") return form;
+      return inputs[id];
     },
   };
   const window = {
@@ -83,7 +86,7 @@ function createApp() {
   vm.runInContext(script, context);
   windowListeners.load();
 
-  return { alerts, alertRowCounts, context, inputs, table };
+  return { alerts, alertRowCounts, context, form, inputs, table };
 }
 
 function findRow(table, title) {
@@ -111,7 +114,7 @@ test.each([
   inputs.pages.value = "412";
   inputs[field].value = value;
 
-  context.submit();
+  context.submitBook();
 
   expect(alerts).toHaveLength(1);
   expect(table.rows).toHaveLength(3);
@@ -124,7 +127,7 @@ test("stores the entered author and read status", () => {
   inputs.pages.value = "412";
   inputs.check.checked = true;
 
-  context.submit();
+  context.submitBook();
 
   const row = findRow(table, "Dune");
   expect(row.cells[1].textContent).toBe("Frank Herbert");
@@ -138,7 +141,7 @@ test("trims book details and stores the page count as a number", () => {
   inputs.author.value = "  Frank Herbert  ";
   inputs.pages.value = "412";
 
-  context.submit();
+  context.submitBook();
 
   const row = findRow(table, "Dune");
   expect(row.cells[1].textContent).toBe("Frank Herbert");
@@ -154,7 +157,7 @@ test.each(["0", "-1", "1.5", "1e999", "9007199254740992"])(
     inputs.author.value = "Frank Herbert";
     inputs.pages.value = pages;
 
-    context.submit();
+    context.submitBook();
 
     expect(alerts).toHaveLength(1);
     expect(table.rows).toHaveLength(3);
@@ -168,7 +171,20 @@ test.each(["title", "author"])("rejects whitespace-only %s", (field) => {
   inputs.pages.value = "412";
   inputs[field].value = "   ";
 
-  context.submit();
+  context.submitBook();
+
+  expect(alerts).toHaveLength(1);
+  expect(table.rows).toHaveLength(3);
+});
+
+test("does not add a book when an HTML form constraint fails", () => {
+  const { alerts, context, form, inputs, table } = createApp();
+  inputs.title.value = "Dune";
+  inputs.author.value = "Frank Herbert";
+  inputs.pages.value = "412";
+  form.checkValidity = () => false;
+
+  context.submitBook();
 
   expect(alerts).toHaveLength(1);
   expect(table.rows).toHaveLength(3);
@@ -193,7 +209,7 @@ test("renders user-provided book details as text", () => {
   inputs.author.value = "<script>alert(1)</script>";
   inputs.pages.value = "12";
 
-  context.submit();
+  context.submitBook();
 
   const row = findRow(table, title);
   expect(row.cells[0].textContent).toBe(title);
@@ -218,7 +234,7 @@ test("book action buttons do not create duplicate IDs", () => {
   inputs.pages.value = "1";
   for (let i = 0; i < 5; i++) {
     inputs.title.value = `Book ${i}`;
-    context.submit();
+    context.submitBook();
   }
 
   const ids = table.rows.slice(1).flatMap((row) =>
