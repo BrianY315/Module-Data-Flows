@@ -1,0 +1,160 @@
+const fs = require("fs");
+const path = require("path");
+const vm = require("vm");
+
+const script = fs.readFileSync(path.join(__dirname, "script.js"), "utf8");
+
+function createElement(tagName) {
+  return {
+    tagName,
+    cells: [],
+    children: [],
+    listeners: {},
+    addEventListener(event, handler) {
+      this.listeners[event] = handler;
+    },
+    appendChild(child) {
+      this.children.push(child);
+      return child;
+    },
+    click() {
+      if (this.listeners.click) {
+        this.listeners.click();
+      }
+    },
+    insertCell(index) {
+      const cell = createElement("td");
+      this.cells.splice(index, 0, cell);
+      return cell;
+    },
+  };
+}
+
+function createApp() {
+  const header = createElement("tr");
+  const placeholder = createElement("tr");
+  const table = {
+    rows: [header, placeholder],
+    deleteRow(index) {
+      this.rows.splice(index, 1);
+    },
+    insertRow(index) {
+      const row = createElement("tr");
+      this.rows.splice(index, 0, row);
+      return row;
+    },
+  };
+  const inputs = {
+    title: { value: "" },
+    author: { value: "" },
+    pages: { value: "" },
+    check: { checked: false },
+  };
+  const alerts = [];
+  const windowListeners = {};
+  const document = {
+    createElement,
+    getElementById(id) {
+      return id === "display" ? table : inputs[id];
+    },
+  };
+  const window = {
+    addEventListener(event, handler) {
+      windowListeners[event] = handler;
+    },
+  };
+  const context = vm.createContext({
+    alert(message) {
+      alerts.push(message);
+    },
+    document,
+    window,
+  });
+
+  vm.runInContext(script, context);
+  windowListeners.load();
+
+  return { alerts, context, inputs, table };
+}
+
+function findRow(table, title) {
+  return table.rows.find(
+    (row) => row.cells[0] && row.cells[0].textContent === title
+  );
+}
+
+test("renders the two sample books on page load", () => {
+  const { table } = createApp();
+
+  expect(table.rows).toHaveLength(3);
+  expect(table.rows[1].cells[0].textContent).toBe("The Old Man and the Sea");
+  expect(table.rows[2].cells[0].textContent).toBe("Robison Crusoe");
+});
+
+test.each([
+  ["title", ""],
+  ["author", ""],
+  ["pages", ""],
+])("rejects a book with a missing %s", (field, value) => {
+  const { alerts, context, inputs, table } = createApp();
+  inputs.title.value = "Dune";
+  inputs.author.value = "Frank Herbert";
+  inputs.pages.value = "412";
+  inputs[field].value = value;
+
+  context.submit();
+
+  expect(alerts).toHaveLength(1);
+  expect(table.rows).toHaveLength(3);
+});
+
+test("stores the entered author and read status", () => {
+  const { context, inputs, table } = createApp();
+  inputs.title.value = "Dune";
+  inputs.author.value = "Frank Herbert";
+  inputs.pages.value = "412";
+  inputs.check.checked = true;
+
+  context.submit();
+
+  const row = findRow(table, "Dune");
+  expect(row.cells[1].textContent).toBe("Frank Herbert");
+  expect(row.cells[2].textContent).toBe("412");
+  expect(row.cells[3].children[0].textContent).toBe("Yes");
+});
+
+test("toggles the displayed read status", () => {
+  const { table } = createApp();
+  const row = findRow(table, "Robison Crusoe");
+  expect(row.cells[3].children[0].textContent).toBe("Yes");
+
+  row.cells[3].children[0].click();
+
+  expect(
+    findRow(table, "Robison Crusoe").cells[3].children[0].textContent
+  ).toBe("No");
+});
+
+test("renders user-provided book details as text", () => {
+  const { context, inputs, table } = createApp();
+  const title = "<img src=x onerror=alert(1)>";
+  inputs.title.value = title;
+  inputs.author.value = "<script>alert(1)</script>";
+  inputs.pages.value = "12";
+
+  context.submit();
+
+  const row = findRow(table, title);
+  expect(row.cells[0].textContent).toBe(title);
+  expect(row.cells[1].textContent).toBe("<script>alert(1)</script>");
+});
+
+test("deletes only the selected book", () => {
+  const { table } = createApp();
+  const row = findRow(table, "The Old Man and the Sea");
+
+  row.cells[4].children[0].click();
+
+  expect(table.rows).toHaveLength(2);
+  expect(table.rows[1].cells[0].textContent).toBe("Robison Crusoe");
+});
