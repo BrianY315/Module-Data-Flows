@@ -5,8 +5,15 @@ const vm = require("vm");
 const script = fs.readFileSync(path.join(__dirname, "script.js"), "utf8");
 
 function createElement(tagName) {
+  let text = "";
   return {
     tagName,
+    get textContent() {
+      return text;
+    },
+    set textContent(value) {
+      text = String(value);
+    },
     cells: [],
     children: [],
     listeners: {},
@@ -121,6 +128,48 @@ test("stores the entered author and read status", () => {
   expect(row.cells[1].textContent).toBe("Frank Herbert");
   expect(row.cells[2].textContent).toBe("412");
   expect(row.cells[3].children[0].textContent).toBe("Yes");
+});
+
+test("trims book details and stores the page count as a number", () => {
+  const { context, inputs, table } = createApp();
+  inputs.title.value = "  Dune  ";
+  inputs.author.value = "  Frank Herbert  ";
+  inputs.pages.value = "412";
+
+  context.submit();
+
+  const row = findRow(table, "Dune");
+  expect(row.cells[1].textContent).toBe("Frank Herbert");
+  expect(vm.runInContext("myLibrary[myLibrary.length - 1].pages", context)).toBe(412);
+  expect(vm.runInContext("myLibrary[0].pages", context)).toBe(252);
+});
+
+test.each(["0", "-1", "1.5", "1e999", "9007199254740992"])(
+  "rejects an invalid page count: %s",
+  (pages) => {
+    const { alerts, context, inputs, table } = createApp();
+    inputs.title.value = "Dune";
+    inputs.author.value = "Frank Herbert";
+    inputs.pages.value = pages;
+
+    context.submit();
+
+    expect(alerts).toHaveLength(1);
+    expect(table.rows).toHaveLength(3);
+  }
+);
+
+test.each(["title", "author"])("rejects whitespace-only %s", (field) => {
+  const { alerts, context, inputs, table } = createApp();
+  inputs.title.value = "Dune";
+  inputs.author.value = "Frank Herbert";
+  inputs.pages.value = "412";
+  inputs[field].value = "   ";
+
+  context.submit();
+
+  expect(alerts).toHaveLength(1);
+  expect(table.rows).toHaveLength(3);
 });
 
 test("toggles the displayed read status", () => {
