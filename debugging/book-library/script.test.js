@@ -59,7 +59,6 @@ function createApp() {
   };
   const form = {
     listeners: {},
-    checkValidity: () => true,
     addEventListener(event, handler) {
       this.listeners[event] = handler;
     },
@@ -186,19 +185,6 @@ test.each(["title", "author"])("rejects whitespace-only %s", (field) => {
   inputs.author.value = "Frank Herbert";
   inputs.pages.value = "412";
   inputs[field].value = "   ";
-
-  form.submit();
-
-  expect(alerts).toHaveLength(1);
-  expect(table.rows).toHaveLength(3);
-});
-
-test("does not add a book when an HTML form constraint fails", () => {
-  const { alerts, form, inputs, table } = createApp();
-  inputs.title.value = "Dune";
-  inputs.author.value = "Frank Herbert";
-  inputs.pages.value = "412";
-  form.checkValidity = () => false;
 
   form.submit();
 

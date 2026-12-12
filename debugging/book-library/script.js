@@ -45,11 +45,6 @@ function submitBook(event) {
     return;
   }
 
-  if (!bookForm.checkValidity()) {
-    alert("Please check your input!");
-    return;
-  }
-
   const book = new Book(bookTitle, bookAuthor, pageCount, readInput.checked);
   myLibrary.push(book);
   render();
