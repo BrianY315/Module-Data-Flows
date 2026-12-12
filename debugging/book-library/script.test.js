@@ -57,7 +57,23 @@ function createApp() {
     pages: { value: "" },
     check: { checked: false },
   };
-  const form = { checkValidity: () => true };
+  const form = {
+    listeners: {},
+    checkValidity: () => true,
+    addEventListener(event, handler) {
+      this.listeners[event] = handler;
+    },
+    submit() {
+      const event = {
+        defaultPrevented: false,
+        preventDefault() {
+          this.defaultPrevented = true;
+        },
+      };
+      this.listeners.submit(event);
+      return event.defaultPrevented;
+    },
+  };
   const alerts = [];
   const alertRowCounts = [];
   const windowListeners = {};
@@ -108,26 +124,26 @@ test.each([
   ["author", ""],
   ["pages", ""],
 ])("rejects a book with a missing %s", (field, value) => {
-  const { alerts, context, inputs, table } = createApp();
+  const { alerts, form, inputs, table } = createApp();
   inputs.title.value = "Dune";
   inputs.author.value = "Frank Herbert";
   inputs.pages.value = "412";
   inputs[field].value = value;
 
-  context.submitBook();
+  form.submit();
 
   expect(alerts).toHaveLength(1);
   expect(table.rows).toHaveLength(3);
 });
 
 test("stores the entered author and read status", () => {
-  const { context, inputs, table } = createApp();
+  const { form, inputs, table } = createApp();
   inputs.title.value = "Dune";
   inputs.author.value = "Frank Herbert";
   inputs.pages.value = "412";
   inputs.check.checked = true;
 
-  context.submitBook();
+  expect(form.submit()).toBe(true);
 
   const row = findRow(table, "Dune");
   expect(row.cells[1].textContent).toBe("Frank Herbert");
@@ -136,12 +152,12 @@ test("stores the entered author and read status", () => {
 });
 
 test("trims book details and stores the page count as a number", () => {
-  const { context, inputs, table } = createApp();
+  const { context, form, inputs, table } = createApp();
   inputs.title.value = "  Dune  ";
   inputs.author.value = "  Frank Herbert  ";
   inputs.pages.value = "412";
 
-  context.submitBook();
+  form.submit();
 
   const row = findRow(table, "Dune");
   expect(row.cells[1].textContent).toBe("Frank Herbert");
@@ -152,12 +168,12 @@ test("trims book details and stores the page count as a number", () => {
 test.each(["0", "-1", "1.5", "1e999", "9007199254740992"])(
   "rejects an invalid page count: %s",
   (pages) => {
-    const { alerts, context, inputs, table } = createApp();
+    const { alerts, form, inputs, table } = createApp();
     inputs.title.value = "Dune";
     inputs.author.value = "Frank Herbert";
     inputs.pages.value = pages;
 
-    context.submitBook();
+    form.submit();
 
     expect(alerts).toHaveLength(1);
     expect(table.rows).toHaveLength(3);
@@ -165,26 +181,26 @@ test.each(["0", "-1", "1.5", "1e999", "9007199254740992"])(
 );
 
 test.each(["title", "author"])("rejects whitespace-only %s", (field) => {
-  const { alerts, context, inputs, table } = createApp();
+  const { alerts, form, inputs, table } = createApp();
   inputs.title.value = "Dune";
   inputs.author.value = "Frank Herbert";
   inputs.pages.value = "412";
   inputs[field].value = "   ";
 
-  context.submitBook();
+  form.submit();
 
   expect(alerts).toHaveLength(1);
   expect(table.rows).toHaveLength(3);
 });
 
 test("does not add a book when an HTML form constraint fails", () => {
-  const { alerts, context, form, inputs, table } = createApp();
+  const { alerts, form, inputs, table } = createApp();
   inputs.title.value = "Dune";
   inputs.author.value = "Frank Herbert";
   inputs.pages.value = "412";
   form.checkValidity = () => false;
 
-  context.submitBook();
+  form.submit();
 
   expect(alerts).toHaveLength(1);
   expect(table.rows).toHaveLength(3);
@@ -203,13 +219,13 @@ test("toggles the displayed read status", () => {
 });
 
 test("renders user-provided book details as text", () => {
-  const { context, inputs, table } = createApp();
+  const { form, inputs, table } = createApp();
   const title = "<img src=x onerror=alert(1)>";
   inputs.title.value = title;
   inputs.author.value = "<script>alert(1)</script>";
   inputs.pages.value = "12";
 
-  context.submitBook();
+  form.submit();
 
   const row = findRow(table, title);
   expect(row.cells[0].textContent).toBe(title);
@@ -229,12 +245,12 @@ test("deletes only the selected book", () => {
 });
 
 test("book action buttons do not create duplicate IDs", () => {
-  const { context, inputs, table } = createApp();
+  const { context, form, inputs, table } = createApp();
   inputs.author.value = "Author";
   inputs.pages.value = "1";
   for (let i = 0; i < 5; i++) {
     inputs.title.value = `Book ${i}`;
-    context.submitBook();
+    form.submit();
   }
 
   const ids = table.rows.slice(1).flatMap((row) =>
