@@ -59,10 +59,7 @@ function Book(title, author, pages, check) {
 
 function render() {
   const table = document.getElementById("display");
-  const rowsNumber = table.rows.length;
-  for (let n = rowsNumber - 1; n > 0; n--) {
-    table.deleteRow(n);
-  }
+  table.tBodies[0].replaceChildren();
   const length = myLibrary.length;
   for (let i = 0; i < length; i++) {
     const row = table.insertRow(1);

@@ -42,9 +42,13 @@ function createApp() {
   const placeholder = createElement("tr");
   const table = {
     rows: [header, placeholder],
-    deleteRow(index) {
-      this.rows.splice(index, 1);
-    },
+    tBodies: [
+      {
+        replaceChildren() {
+          table.rows.splice(1);
+        },
+      },
+    ],
     insertRow(index) {
       const row = createElement("tr");
       this.rows.splice(index, 0, row);
