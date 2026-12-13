@@ -1,8 +1,38 @@
 const myLibrary = [];
 
 window.addEventListener("load", function () {
+  const titleInput = document.getElementById("title");
+  const authorInput = document.getElementById("author");
+  const pagesInput = document.getElementById("pages");
+  const readInput = document.getElementById("check");
+  const bookForm = document.getElementById("book-form");
+
+  bookForm.addEventListener("submit", submitBook);
   populateStorage();
   render();
+
+  function submitBook(event) {
+    event.preventDefault();
+
+    const bookTitle = titleInput.value.trim();
+    const bookAuthor = authorInput.value.trim();
+    const pageText = pagesInput.value.trim();
+
+    if (bookTitle === "" || bookAuthor === "" || pageText === "") {
+      alert("Please fill all fields!");
+      return;
+    }
+
+    const pageCount = Number(pageText);
+    if (!Number.isSafeInteger(pageCount) || pageCount < 1) {
+      alert("Please enter a valid positive whole number of pages!");
+      return;
+    }
+
+    const book = new Book(bookTitle, bookAuthor, pageCount, readInput.checked);
+    myLibrary.push(book);
+    render();
+  }
 });
 
 function populateStorage() {
@@ -17,37 +47,6 @@ function populateStorage() {
     myLibrary.push(book1);
     myLibrary.push(book2);
   }
-}
-
-const titleInput = document.getElementById("title");
-const authorInput = document.getElementById("author");
-const pagesInput = document.getElementById("pages");
-const readInput = document.getElementById("check");
-const bookForm = document.getElementById("book-form");
-
-bookForm.addEventListener("submit", submitBook);
-
-function submitBook(event) {
-  event.preventDefault();
-
-  const bookTitle = titleInput.value.trim();
-  const bookAuthor = authorInput.value.trim();
-  const pageText = pagesInput.value.trim();
-
-  if (bookTitle === "" || bookAuthor === "" || pageText === "") {
-    alert("Please fill all fields!");
-    return;
-  }
-
-  const pageCount = Number(pageText);
-  if (!Number.isSafeInteger(pageCount) || pageCount < 1) {
-    alert("Please enter a valid positive whole number of pages!");
-    return;
-  }
-
-  const book = new Book(bookTitle, bookAuthor, pageCount, readInput.checked);
-  myLibrary.push(book);
-  render();
 }
 
 function Book(title, author, pages, check) {
